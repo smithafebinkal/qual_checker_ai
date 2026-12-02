@@ -261,14 +261,23 @@ def evaluate_class_recording(uploaded_file, media_url,course_level, transcript_t
      # 3. Strict, calibrated rubric prompt (forces flaws & sub-scores BEFORE the final label)
     prompt = """
     You are a strict instructional quality auditor evaluating a class recording. 
-    Do NOT be overly polite. Most average, unedited, or monotonous recordings are "Average" or "Poor". Reserve "Good" and "Excellent" only for recordings that genuinely meet high teaching and production standards.
+    Grade fairly and objectively based on real-world teaching standards rather than studio perfection. Distinguish clearly across all four tiers: use "Poor" only when severe audio, visual, or structural issues genuinely prevent learning; use "Average" for understandable but unpolished or monotone delivery; use "Good" for clear, well-structured lessons that effectively teach the concept despite minor flaws; and reserve "Excellent" for standout, highly engaging instruction.
+    
+    RECORDING CONTEXT:
+    - File/Source Name: {source_name}
+    - Target Audience Level: {course_level}
+    {transcript_section}
 
-    Step 1: Score each of the following 5 criteria from 1 to 5 (1 = Severe issues, 3 = Passable/Basic, 5 = Exceptional) with timestamped evidence:
-    1. **Audio & Visual Clarity:** Is the voice crisp without background noise, echo, or mumbling? Are slides/screen text sharp and readable?
-    2. **Pacing & Vocal Energy:** Does the instructor vary their tone and speak at a clear pace, or is it monotone, rushed, or filled with long dead air / "ums"?
-    3. **Instructional Structure:** Is there a clear learning goal upfront, logical step-by-step progression, and a summary?
-    4. **Concept Explanation & Examples:** Does the instructor explain *why* things work using concrete examples, or just read off slides/code mechanically?
-    5. **Engagement & Clarity Checks:** Does the speaker anticipate confusion, highlight key takeaways, or prompt active thinking?
+    LEVEL CALIBRATION RULES:
+    - **Beginner:** Look for helpful analogies, clear step-by-step explanations, and accessible language; only deduct points if unexplained jargon or rushed pacing makes it genuinely hard for a newcomer to follow.
+    - **Intermediate / Advanced:** Reward practical reasoning, real-world context, and technical depth; only deduct points if excessive time is spent repeating basic 101 definitions.
+
+    Step 1: Score each of the following 5 criteria from 1 to 5 based on realistic online classroom standards (1 = Major barriers to learning, 2 = Needs work, 3 = Solid/Competent, 4 = Good/Effective, 5 = Exceptional):
+    1. **Audio & Visual Clarity:** Can the speaker be heard and understood comfortably, and are the slides/screen legible? (Minor room echo or standard webcam/mic quality is acceptable as long as content is clear.)
+    2. **Pacing & Vocal Energy:** Is the speaking speed comfortable to follow with a steady, natural tone? (Natural pauses or occasional filler words are normal; only penalize if noticeably rushed, sluggish, or distracting.)
+    3. **Instructional Structure:** Does the lesson flow logically from one point to the next with a clear topic focus? (A formal recap is a bonus, not mandatory, if the progression makes sense.)
+    4. **Concept Explanation & Examples:** Does the instructor explain ideas clearly and illustrate them with relevant examples or walkthroughs rather than only reading text verbatim?
+    5. **Engagement & Clarity Checks:** Does the speaker highlight important takeaways, clarify tricky parts, or maintain an approachable, learner-friendly presence?
 
     Step 2: Apply these strict classification rules based on the Total Score (out of 25):
     - **Poor (5–11 points):** Hard to follow, muffled audio, unreadable screen, disorganized, or purely reading slides in a monotone voice. (AUTOMATIC DOWNGRADE: Any video with a 1 or 2 in Audio/Visual Clarity cannot exceed "Average").
@@ -367,8 +376,9 @@ Choose one way to add your media.
                 transcript_input = gr.Textbox(
                     label="Video Transcript (Optional — improves quote accuracy)",
                     placeholder="Paste transcript text here if available...",
-                    max_lines=80,
-                    lines=4,                    
+                    lines=4,
+                    max_lines=4,
+                    autoscroll=False,
                 )
                 submit_btn = gr.Button(
                     "Analyze Recording  →",
