@@ -10,6 +10,13 @@ from google import genai
 from google.genai import types
 import gradio as gr
 from pydantic import BaseModel, Field
+import spaces  # <-- 1. Add this import
+
+
+# 2. Add this dummy function so ZeroGPU startup check succeeds
+@spaces.GPU
+def _zerogpu_keepalive():
+  pass
 
 # Load .env locally if present; safely works with Hugging Face Secrets too
 env_path = Path(__file__).parent / ".env"
@@ -376,9 +383,8 @@ Choose one way to add your media.
                 transcript_input = gr.Textbox(
                     label="Video Transcript (Optional — improves quote accuracy)",
                     placeholder="Paste transcript text here if available...",
-                    lines=4,
-                    max_lines=4,
-                    autoscroll=False,
+                    max_lines=80,
+                    lines=4,                    
                 )
                 submit_btn = gr.Button(
                     "Analyze Recording  →",
