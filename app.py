@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 from google import genai
 import gradio as gr
 import requests
+from google.genai import types  # Add this import at the top of app.py
 
 # Initialize the Gemini client (automatically reads GEMINI_API_KEY from environment)
 load_dotenv()
@@ -51,27 +52,51 @@ def evaluate_class_recording(uploaded_file, media_url):
     if uploaded_gemini_file.state.name == "FAILED":
       return "❌ Failed to process the media file. Ensure it is a valid audio or video format."
 
-    # 3. Prompt Gemini for structured, specific evaluation
+    # 3. Strict, calibrated rubric prompt (forces flaws & sub-scores BEFORE the final label)
     prompt = """
-        You are an expert instructional coach evaluating a class recording. 
-        Analyze the audio and visual (if video) delivery, pacing, clarity, student engagement, and instructional structure.
+    You are a strict instructional quality auditor evaluating a class recording. 
+    Do NOT be overly polite. Most average, unedited, or monotonous recordings are "Average" or "Poor". Reserve "Good" and "Excellent" only for recordings that genuinely meet high teaching and production standards.
 
-        Provide your evaluation in the following exact format:
+    Step 1: Score each of the following 5 criteria from 1 to 5 (1 = Severe issues, 3 = Passable/Basic, 5 = Exceptional) with timestamped evidence:
+    1. **Audio & Visual Clarity:** Is the voice crisp without background noise, echo, or mumbling? Are slides/screen text sharp and readable?
+    2. **Pacing & Vocal Energy:** Does the instructor vary their tone and speak at a clear pace, or is it monotone, rushed, or filled with long dead air / "ums"?
+    3. **Instructional Structure:** Is there a clear learning goal upfront, logical step-by-step progression, and a summary?
+    4. **Concept Explanation & Examples:** Does the instructor explain *why* things work using concrete examples, or just read off slides/code mechanically?
+    5. **Engagement & Clarity Checks:** Does the speaker anticipate confusion, highlight key takeaways, or prompt active thinking?
 
-        ### Overall Quality Rating: [Choose ONLY one: Poor, Average, Good, or Excellent]
+    Step 2: Apply these strict classification rules based on the Total Score (out of 25):
+    - **Poor (5–11 points):** Hard to follow, muffled audio, unreadable screen, disorganized, or purely reading slides in a monotone voice. (AUTOMATIC DOWNGRADE: Any video with a 1 or 2 in Audio/Visual Clarity cannot exceed "Average").
+    - **Average (12–16 points):** Understandable content, but lacks structure, has flat/monotone delivery, noticeable filler/dead air, or weak examples.
+    - **Good (17–21 points):** Clear audio/visuals, well-structured, engaging delivery, and solid examples with only minor flaws.
+    - **Excellent (22–25 points):** Studio-grade clarity, captivating pacing, crystal-clear explanations, and zero major instructional gaps.
 
-        ### Key Observations
-        Provide 4 to 5 specific, evidence-backed observations from the recording. 
-        - Reference exact moments, timestamps (e.g., [01:15]), or direct quotes from the speaker.
-        - Avoid generic praise or vague criticism. Explain *why* a moment worked well or caused confusion.
+    Output your report in this exact markdown format:
 
-        ### Actionable Recommendations
-        Give 2 concrete, practical improvements the instructor can apply in their next session based directly on what occurred in this recording.
-        """
+    ### Scorecard Breakdown
+    - **Audio & Visual Clarity:** [X/5] — [Specific observation with timestamp]
+    - **Pacing & Vocal Energy:** [X/5] — [Specific observation with timestamp]
+    - **Instructional Structure:** [X/5] — [Specific observation with timestamp]
+    - **Concept Explanation & Examples:** [X/5] — [Specific observation with timestamp]
+    - **Engagement & Clarity Checks:** [X/5] — [Specific observation with timestamp]
+    - **Total Score:** [XX/25]
+
+    ### Overall Quality Rating: [Poor / Average / Good / Excellent — MUST match the Total Score rule above]
+
+    ### Key Strengths & Flaws (Timestamped)
+    - [Provide 3–4 bullet points quoting exact moments or timestamps showing both what worked and what hurt learning]
+
+    ### Top 2 Actionable Fixes
+    - [2 specific changes the instructor should make next time]
+    """
+
 
     # 4. Generate assessment using Gemini 2.5 Flash
+    # 4. Generate assessment with low temperature for strict, analytical grading
     response = client.models.generate_content(
-        model="gemini-3.5-flash-lite", contents=[uploaded_gemini_file, prompt]
+        model="gemini-3.5-flash-lite", contents=[uploaded_gemini_file, prompt],
+        config=types.GenerateContentConfig(
+        temperature=0.2,
+    ),
     )
 
     return response.text
